@@ -8,7 +8,7 @@ A C++ 20 Mesh parser for roblox FileMesh meshes. Supports format versions from 1
 ### Prerequisites
 
 - Windows 10/11
-- Visual Studio 2022/2026 with C++ Desktop Development
+- Visual Studio 2026 with C++ Desktop Development
 - CMake 3.28+
 
 ### Running
@@ -26,13 +26,6 @@ cmake --build --preset build-msvc-debug
 ```powershell
 cmake --preset msvc-release
 cmake --build --preset build-msvc-release
-```
-
-#### Size-optimized build
-
-```powershell
-cmake --preset msvc-size
-cmake --build --preset build-msvc-size
 ```
 
 ## Credits 
