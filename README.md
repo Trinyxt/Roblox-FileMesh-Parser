@@ -35,6 +35,6 @@ cmake --preset msvc-size
 cmake --build --preset build-msvc-size
 ```
 
-## Credits
-trinyxt - coder of this project
-mesh specifications - https://devforum.roblox.com/t/roblox-filemesh-format-specification/326114?page=3
+## Credits 
+@Trinyxt - coder of this project (discord: @trinyxt)
+Mesh specifications - [Roblox FileMesh Format Specification](https://devforum.roblox.com/t/roblox-filemesh-format-specification/326114?page=3)
