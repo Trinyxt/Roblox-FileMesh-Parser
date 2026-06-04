@@ -13,19 +13,21 @@ A C++ 20 Mesh parser for roblox FileMesh meshes. Supports format versions from 1
 
 ### Running
 
-Building the project
-#### Debug
+#### Building the project:
 
-```powershell
-cmake --preset msvc-debug
-cmake --build --preset build-msvc-debug
-```
-
-#### Release
+Release
 
 ```powershell
 cmake --preset msvc-release
 cmake --build --preset build-msvc-release
+```
+
+#### Using it:
+
+On the same directory run in powershell
+
+```powershell
+.\FileMeshParser.exe --mesh "path\to\mesh"
 ```
 
 ## Credits 
