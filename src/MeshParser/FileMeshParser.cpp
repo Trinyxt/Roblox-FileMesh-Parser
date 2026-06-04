@@ -1,4 +1,7 @@
 #include "FileMeshParser.h"
+#include <draco/compression/decode.h>
+#include <draco/core/decoder_buffer.h>
+#include <draco/mesh/mesh.h>
 
 namespace rbx
 {
@@ -21,6 +24,10 @@ namespace rbx
             extractedMesh = *ParseV4(content, format == FileMeshFormat::Version401);
         if (format == FileMeshFormat::Version500)
             extractedMesh = *ParseV5(content);
+        if (format == FileMeshFormat::Version600)
+            extractedMesh = *ParseV6(content);
+        if (format == FileMeshFormat::Version700)
+            extractedMesh = *ParseV7(content);
 
         return extractedMesh;
     }
@@ -389,17 +396,224 @@ namespace rbx
         }
         return mesh;
     }
-    auto FileMeshParser::ParseV6(const std::string &content) -> std::optional < FileMesh
+    auto FileMeshParser::ParseV6(const std::string &content) -> std::optional<FileMesh>
     {
-
         FileMesh mesh;
+
         const uint8_t *data = reinterpret_cast<const uint8_t *>(content.data());
 
         int offset = content.find('\n');
         if (offset == std::string::npos)
             return std::nullopt;
 
-        offset += 1;
+        offset++;
+
+        struct ChunkHeader
+        {
+            char chunkType[8];
+            uint32_t chunkVersion;
+            uint32_t size;
+        };
+
+        struct FileMeshVertex
+        {
+            float px, py, pz;
+            float nx, ny, nz;
+            float tu, tv;
+
+            int8_t tx, ty, tz, ts;
+            uint8_t r, g, b, a;
+        };
+
+        struct FileMeshFace
+        {
+            uint32_t a, b, c;
+        };
+
+        std::vector<uint32_t> allIndices;
+        std::vector<uint32_t> lodOffsets;
+
+        while (offset < content.size())
+        {
+            ChunkHeader chunk = ReadBytes<ChunkHeader>(offset, data);
+
+            const int chunkStart = offset;
+            const int chunkEnd = chunkStart + chunk.size;
+
+            std::string type(chunk.chunkType, 8);
+
+            if (type.compare(0, 8, "COREMESH") == 0)
+            {
+                uint32_t numVerts = ReadBytes<uint32_t>(offset, data);
+
+                mesh.vertices.reserve(numVerts);
+
+                for (uint32_t i = 0; i < numVerts; i++)
+                {
+                    FileMeshVertex v = ReadBytes<FileMeshVertex>(offset, data);
+
+                    mesh.vertices.push_back({v.px, v.py, v.pz});
+                }
+
+                uint32_t numFaces = ReadBytes<uint32_t>(offset, data);
+
+                allIndices.reserve(numFaces * 3);
+
+                for (uint32_t i = 0; i < numFaces; i++)
+                {
+                    FileMeshFace f = ReadBytes<FileMeshFace>(offset, data);
+
+                    allIndices.push_back(f.a);
+                    allIndices.push_back(f.b);
+                    allIndices.push_back(f.c);
+                }
+            }
+            else if (type.compare(0, 4, "LODS") == 0)
+            {
+                uint16_t lodType = ReadBytes<uint16_t>(offset, data);
+
+                uint8_t numHQ = ReadBytes<uint8_t>(offset, data);
+
+                uint32_t numLodOffsets = ReadBytes<uint32_t>(offset, data);
+
+                lodOffsets.reserve(numLodOffsets);
+
+                for (uint32_t i = 0; i < numLodOffsets; i++)
+                {
+                    lodOffsets.push_back(ReadBytes<uint32_t>(offset, data));
+                }
+            }
+
+            offset = chunkEnd;
+        }
+
+        uint32_t faceCount = mesh.indices.size() / 3;
+
+        if (!lodOffsets.empty() && lodOffsets.size() > 1)
+        {
+            if (lodOffsets[1] > 0 && lodOffsets[1] <= faceCount)
+            {
+                faceCount = lodOffsets[1];
+            }
+            else
+            {
+                std::cout << "[V7][WARN] invalid LOD, ignoring\n";
+            }
+        }
+        else
+        {
+            mesh.indices.swap(allIndices);
+        }
+
+        return mesh;
+    }
+    auto FileMeshParser::ParseV7(const std::string &content) -> std::optional<FileMesh>
+    {
+        FileMesh mesh;
+
+        const uint8_t *data = reinterpret_cast<const uint8_t *>(content.data());
+
+        int offset = content.find('\n');
+        if (offset == std::string::npos)
+            return std::nullopt;
+
+        offset++;
+
+        struct ChunkHeader
+        {
+            char chunkType[8];
+            uint32_t chunkVersion;
+            uint32_t size;
+        };
+
+        std::vector<uint32_t> lodOffsets;
+
+        while (offset < content.size())
+        {
+            ChunkHeader chunk = ReadBytes<ChunkHeader>(offset, data);
+
+            const int chunkStart = offset;
+            const int chunkEnd = chunkStart + chunk.size;
+
+            std::string type(chunk.chunkType, 8);
+
+            if (type.compare(0, 8, "COREMESH") == 0 && chunk.chunkVersion == 2)
+            {
+                uint32_t dracoSize = ReadBytes<uint32_t>(offset, data);
+
+                const char *dracoData = reinterpret_cast<const char *>(data + offset);
+
+                draco::DecoderBuffer buffer;
+                buffer.Init(dracoData, dracoSize);
+
+                draco::Decoder decoder;
+
+                auto result = decoder.DecodeMeshFromBuffer(&buffer);
+
+                if (!result.ok())
+                    return std::nullopt;
+
+                std::unique_ptr<draco::Mesh> dracoMesh = std::move(result).value();
+
+                const draco::PointAttribute *posAttr = dracoMesh->GetNamedAttribute(draco::GeometryAttribute::POSITION);
+
+                if (!posAttr)
+                    return std::nullopt;
+
+                mesh.vertices.reserve(dracoMesh->num_points());
+
+                float position[3];
+
+                for (draco::PointIndex i(0); i < dracoMesh->num_points(); ++i)
+                {
+                    posAttr->GetValue(posAttr->mapped_index(i), position);
+
+                    mesh.vertices.push_back({position[0], position[1], position[2]});
+                }
+
+                mesh.indices.reserve(dracoMesh->num_faces() * 3);
+
+                for (draco::FaceIndex i(0); i < dracoMesh->num_faces(); ++i)
+                {
+                    auto face = dracoMesh->face(i);
+
+                    mesh.indices.push_back(face[0].value());
+                    mesh.indices.push_back(face[1].value());
+                    mesh.indices.push_back(face[2].value());
+                }
+
+                offset += dracoSize;
+            }
+            else if (type.compare(0, 4, "LODS") == 0)
+            {
+                uint16_t lodType = ReadBytes<uint16_t>(offset, data);
+
+                uint8_t numHQ = ReadBytes<uint8_t>(offset, data);
+
+                uint32_t numLodOffsets = ReadBytes<uint32_t>(offset, data);
+
+                lodOffsets.reserve(numLodOffsets);
+
+                for (uint32_t i = 0; i < numLodOffsets; i++)
+                {
+                    lodOffsets.push_back(ReadBytes<uint32_t>(offset, data));
+                }
+            }
+
+            offset = chunkEnd;
+        }
+
+        if (!lodOffsets.empty())
+        {
+            uint32_t faceCount = lodOffsets.size() > 1 ? lodOffsets[1] : lodOffsets[0];
+
+            if (faceCount * 3 < mesh.indices.size())
+            {
+                mesh.indices.resize(faceCount * 3);
+            }
+        }
+
+        return mesh;
     }
 
     auto FileMeshParser::ReadMeshVersion(const std::string &content) -> FileMeshFormat

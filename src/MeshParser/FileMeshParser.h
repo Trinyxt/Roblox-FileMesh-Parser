@@ -66,7 +66,7 @@ namespace rbx
         auto ParseV4(const std::string &content, bool isRevision) -> std::optional<FileMesh>;
         auto ParseV5(const std::string &content) -> std::optional<FileMesh>;
         auto ParseV6(const std::string &content) -> std::optional<FileMesh>;
-        // auto ParseV7(const std::string& content, bool) -> std::optional<FileMesh>;
+        auto ParseV7(const std::string &content) -> std::optional<FileMesh>;
     };
 
 } // namespace rbx
