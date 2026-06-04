@@ -9,12 +9,18 @@ file(GLOB_RECURSE SOURCES
     "src/*.cpp"
     "includes/*.cpp"
 )
+
+
 add_executable(FileMeshParser ${SOURCES})
 target_include_directories(FileMeshParser
     PRIVATE
         includes
         includes/draco-1.5.7/include
 )
+
+# draco will break compiling in debug so you can enable and disable v7 parsing
+# to enable v7 please uncomment the following line:
+# target_compile_definitions(FileMeshParser PRIVATE MESHPARSERSUPPORTV7)
 
 target_link_libraries(FileMeshParser
     PRIVATE

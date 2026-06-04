@@ -1,7 +1,10 @@
 #include "FileMeshParser.h"
+
+#ifdef MESHPARSERSUPPORTV7
 #include <draco/compression/decode.h>
 #include <draco/core/decoder_buffer.h>
 #include <draco/mesh/mesh.h>
+#endif
 
 namespace rbx
 {
@@ -26,8 +29,11 @@ namespace rbx
             extractedMesh = *ParseV5(content);
         if (format == FileMeshFormat::Version600)
             extractedMesh = *ParseV6(content);
+            
+#ifdef MESHPARSERSUPPORTV7
         if (format == FileMeshFormat::Version700)
             extractedMesh = *ParseV7(content);
+#endif
 
         return extractedMesh;
     }
@@ -507,6 +513,8 @@ namespace rbx
 
         return mesh;
     }
+
+#ifdef MESHPARSERSUPPORTV7
     auto FileMeshParser::ParseV7(const std::string &content) -> std::optional<FileMesh>
     {
         FileMesh mesh;
@@ -615,6 +623,7 @@ namespace rbx
 
         return mesh;
     }
+#endif
 
     auto FileMeshParser::ReadMeshVersion(const std::string &content) -> FileMeshFormat
     {
