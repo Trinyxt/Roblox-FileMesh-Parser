@@ -30,6 +30,9 @@ On the same directory run in powershell
 .\FileMeshParser.exe --mesh "path\to\mesh"
 ```
 
+## Info 
+V7 Parsing is disabled by default. This is due to draco not compiling in debug. To enable please go to the cmake list and follow the instructions or modify the FileMeshParser.cpp file
+
 ## Credits 
 @Trinyxt - coder of this project (discord: @trinyxt)
 
